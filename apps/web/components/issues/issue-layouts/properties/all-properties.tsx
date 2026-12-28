@@ -30,7 +30,6 @@ import { DateRangeSelect, DateSelect } from "@plane/blocks/property-select";
 import type { WorkItemPropertyEntry } from "@plane/blocks/work-item-properties";
 import {
   getWorkItemPropertyHidePriority,
-  PropertiesOverflowRow,
   WorkItemPropertiesList,
   WorkItemPropertyCountChip,
 } from "@plane/blocks/work-item-properties";
@@ -43,6 +42,7 @@ import {
   renderFormattedPayloadDate,
   generateWorkItemLink,
   getIssueDueDateClassName,
+  cn,
 } from "@plane/utils";
 // components
 import { CycleSelect } from "@/components/dropdowns/cycle/cycle-select";
@@ -64,14 +64,27 @@ import { useAppRouter } from "@/hooks/use-app-router";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local components
-import { buildLabelStepDownVariants, LabelsStepDownChip } from "./label-step-down";
+import { LabelsStepDownChip } from "./label-step-down";
 import { IssuePropertyLabels } from "./labels";
+import type { TListColumn } from "../list/list-columns";
 import type { TDatePropertyEditorProps, TPropertyEditorProps } from "./property-editor";
 import {
   getDatePropertyEditorProps,
   getPropertyEditorProps,
   PROPERTY_EDITOR_OVERLAY_CLASSNAME,
 } from "./property-editor";
+
+/** Properties that have a list column; the rest sit next to the title. */
+const LIST_COLUMN_KEYS = new Set([
+  "assignee",
+  "reviewer",
+  "start_date",
+  "due_date",
+  "priority",
+  "estimate",
+  "modules",
+  "cycle",
+]);
 
 export interface IIssueProperties {
   issue: TIssue;
@@ -82,28 +95,16 @@ export interface IIssueProperties {
   activeLayout: string;
   isEpic?: boolean;
   /**
-   * List rows only: room in px for the chips on one line. Chips that don't fit collapse into a "+N"
-   * Properties menu; `null` (stacked row, not measured yet) shows them all. Omit it for the plain
-   * wrapping row (board cards).
+   * List rows only: lays the properties out in these fixed columns, with labels and counts right
+   * after the title. Omit it for the plain wrapping row (board cards).
    */
-  overflowBudgetPx?: number | null;
-  /** Closes the "+N" menu while the row is dragged. */
-  isRowDragging?: boolean;
+  columns?: TListColumn[];
 }
 
 export const IssueProperties = observer(function IssueProperties(props: IIssueProperties) {
-  const {
-    issue,
-    updateIssue,
-    displayProperties,
-    isReadOnly,
-    className,
-    isEpic = false,
-    overflowBudgetPx,
-    isRowDragging = false,
-  } = props;
+  const { issue, updateIssue, displayProperties, isReadOnly, className, isEpic = false, columns } = props;
   // i18n
-  const { t, currentLocale } = useTranslation();
+  const { t } = useTranslation();
   // store hooks
   const { getProjectById } = useProject();
   const { labelMap } = useLabel();
@@ -170,6 +171,10 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
     if (updateIssue) await updateIssue(issue.project_id, issue.id, { assignee_ids: ids });
   };
 
+  const handleReviewer = async (id: string) => {
+    if (updateIssue) await updateIssue(issue.project_id, issue.id, { reviewer: id || null });
+  };
+
   const handleModule = useCallback(
     (moduleIds: string[] | null) => {
       if (!issue || !issue.module_ids || !moduleIds) return;
@@ -231,15 +236,17 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
 
   if (!displayProperties || !issue.project_id) return null;
 
-  // date range is enabled only when both dates are available and both dates are enabled
+  // list columns keep the dates apart; elsewhere the date range is enabled only when both dates are available and both dates are enabled
   const isDateRangeEnabled: boolean = Boolean(
-    issue.start_date && issue.target_date && displayProperties.start_date && displayProperties.due_date
+    !columns && issue.start_date && issue.target_date && displayProperties.start_date && displayProperties.due_date
   );
 
   const minDate = getDate(issue.start_date);
   const maxDate = getDate(issue.target_date);
   const dueDateClassName = getIssueDueDateClassName(issue.target_date, stateDetails?.group);
   const none = t("common.none");
+  // an empty column cell shows only its icon, the column header already names it
+  const emptyPlaceholder = columns ? "" : undefined;
   const isShown = (key: keyof IIssueDisplayProperties) => !!displayProperties[key];
 
   // Stops a press on a chip from reaching the clickable row it sits in.
@@ -257,7 +264,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
   const entries: WorkItemPropertyEntry[] = [];
 
   // state
-  if (isShown("state")) {
+  if (isShown("state") && !columns) {
     const renderState = (extra: TPropertyEditorProps) => (
       <StateSelect
         value={issue.state_id}
@@ -291,7 +298,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
         value={issue?.priority}
         onChange={handlePriority}
         disabled={isReadOnly}
-        variant="pill-md"
+        variant={columns && (!issue.priority || issue.priority === "none") ? "icon-md" : "pill-md"}
         {...extra}
       />
     );
@@ -354,7 +361,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
         value={getDate(issue.start_date) ?? null}
         onChange={handleStartDate}
         maxDate={maxDate}
-        placeholder={t("common.order_by.start_date")}
+        placeholder={emptyPlaceholder ?? t("common.order_by.start_date")}
         icon={<StartDateOutline />}
         disabled={isReadOnly}
         tooltipHeading={t("common.order_by.start_date")}
@@ -385,7 +392,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
         value={getDate(issue?.target_date) ?? null}
         onChange={handleTargetDate}
         minDate={minDate}
-        placeholder={t("common.order_by.due_date")}
+        placeholder={emptyPlaceholder ?? t("common.order_by.due_date")}
         icon={<DueDateOutline />}
         disabled={isReadOnly}
         tooltipHeading={t("common.order_by.due_date")}
@@ -451,6 +458,27 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
     });
   }
 
+  // reviewer
+  if (columns && !isEpic) {
+    entries.push({
+      key: "reviewer",
+      hidePriority: getWorkItemPropertyHidePriority("assignee"),
+      chip: chipShell(
+        <MemberSelect
+          projectId={issue?.project_id ?? undefined}
+          value={issue.reviewer ?? null}
+          onChange={handleReviewer}
+          disabled={isReadOnly}
+          clearable
+          clearLabel="No reviewer"
+          variant={issue.reviewer ? "avatar-group-md" : "pill-md"}
+          tooltip={{ heading: "Reviewer" }}
+        />
+      ),
+      menuRow: { icon: <Icon icon={AssigneeOutline} />, label: "Reviewer" },
+    });
+  }
+
   if (!isEpic) {
     // modules
     if (projectDetails?.module_view && isShown("modules")) {
@@ -461,6 +489,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
           projectId={issue?.project_id ?? undefined}
           value={moduleIds}
           onChange={handleModule}
+          placeholder={emptyPlaceholder}
           disabled={isReadOnly}
           variant="pill-md"
           {...extra}
@@ -489,6 +518,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
           projectId={issue?.project_id ?? undefined}
           value={issue?.cycle_id}
           onChange={handleCycle}
+          placeholder={emptyPlaceholder}
           disabled={isReadOnly}
           variant="pill-md"
           {...extra}
@@ -516,6 +546,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
       <EstimateSelect
         value={issue.estimate_point ?? undefined}
         onChange={handleEstimate}
+        placeholder={emptyPlaceholder}
         projectId={issue.project_id ?? undefined}
         disabled={isReadOnly}
         variant="pill-md"
@@ -647,13 +678,14 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
       key: "labels",
       hidePriority: getWorkItemPropertyHidePriority("labels"),
       measureKey: labels.map((label) => label.name).join(","),
-      // Every rendering goes through the step-down chip so the picker keeps its place in the tree.
-      chip: <LabelsStepDownChip {...stepDownProps} pillCount={0} />,
-      variants: buildLabelStepDownVariants({
-        ...stepDownProps,
-        getOverflowText: (count) => t("issue.properties_overflow.label_overflow_indicator", { count }),
-        getSummaryText: (count) => t("labels_count", { count }),
-      }),
+      chip: (
+        <LabelsStepDownChip
+          {...stepDownProps}
+          pillCount={columns ? Math.min(2, labels.length) : 0}
+          overflowText={columns && labels.length > 2 ? `+${labels.length - 2}` : undefined}
+          tinted={!!columns}
+        />
+      ),
       menuRow: {
         icon: <LabelPropertyIcon className="size-4" />,
         label: t("common.labels"),
@@ -675,17 +707,38 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
     });
   }
 
-  if (overflowBudgetPx !== undefined) {
+  if (columns) {
+    const inlineEntries = entries.filter((entry) => !LIST_COLUMN_KEYS.has(entry.key));
     return (
-      <PropertiesOverflowRow
-        className={className}
-        entries={entries}
-        availableWidth={overflowBudgetPx}
-        menuLabel={t("common.properties")}
-        getTriggerAriaLabel={(count) => t("issue.properties_overflow.trigger_aria_label", { count })}
-        forceCloseMenu={isRowDragging}
-        remeasureKey={currentLocale}
-      />
+      <>
+        <div className="flex max-w-56 min-w-0 shrink-0 items-center gap-1 overflow-hidden p-0.5">
+          {inlineEntries.map((entry) => (
+            <div
+              key={entry.key}
+              className={cn("shrink-0", {
+                // no labels yet: offer the picker on hover instead of repeating an empty chip on every row
+                "opacity-0 group-hover/list-block:opacity-100 focus-within:opacity-100":
+                  entry.key === "labels" && !issue.label_ids?.length,
+              })}
+            >
+              {entry.chip}
+            </div>
+          ))}
+        </div>
+        <div className={className}>
+          {columns.map((column) => (
+            <div
+              key={column.key}
+              role="group"
+              aria-label={column.label}
+              className="flex shrink-0 items-center overflow-hidden pr-2 [&_button]:max-w-full [&_button]:justify-start [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-0"
+              style={{ width: column.width }}
+            >
+              {entries.find((entry) => entry.key === column.key)?.chip}
+            </div>
+          ))}
+        </div>
+      </>
     );
   }
 

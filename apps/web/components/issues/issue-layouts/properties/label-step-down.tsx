@@ -71,6 +71,8 @@ export type TLabelsStepDownChipProps = {
   pillCount: number;
   /** Count pill after the label pills, e.g. "+2 labels". */
   overflowText?: string;
+  /** Fills the pills with the label colour (list rows) instead of an outline and a swatch. */
+  tinted?: boolean;
   disabled: boolean;
   /** Renders the label picker. Pass `triggerClassName` to its trigger so it can sit over the pills. */
   renderPicker: (triggerClassName?: string) => ReactNode;
@@ -83,7 +85,7 @@ export type TLabelsStepDownChipProps = {
  * over the pills when they show, so stepping up or down while it is open never closes it.
  */
 export function LabelsStepDownChip(props: TLabelsStepDownChipProps) {
-  const { labels, pillCount, overflowText, disabled, renderPicker } = props;
+  const { labels, pillCount, overflowText, tinted = false, disabled, renderPicker } = props;
   const showPills = pillCount > 0;
 
   return (
@@ -105,10 +107,24 @@ export function LabelsStepDownChip(props: TLabelsStepDownChipProps) {
         // decoration. Read-only: the disabled trigger takes no pointer, so the pills carry the names.
         <Tooltip label={labels.map((label) => label.name).join(", ")} disabled={!disabled}>
           <div className="flex min-w-0 shrink-0 items-center gap-1" aria-hidden={disabled ? undefined : true}>
-            {labels.slice(0, pillCount).map((label) => (
-              // Fixed cap: this auto-width row would let the pill's 100% cap grow to the full name.
-              <LabelPill key={label.id} label={label} variant="outline" className="max-w-56" />
-            ))}
+            {labels.slice(0, pillCount).map((label) =>
+              tinted ? (
+                <span
+                  key={label.id}
+                  className="max-w-24 truncate rounded-md px-1.5 text-caption-md-regular leading-5"
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${label.color || "currentColor"} 18%, transparent)`,
+                    // mixed with the row's own text colour so pale labels stay readable in both themes
+                    color: `color-mix(in srgb, ${label.color || "currentColor"} 60%, currentColor)`,
+                  }}
+                >
+                  {label.name}
+                </span>
+              ) : (
+                // Fixed cap: this auto-width row would let the pill's 100% cap grow to the full name.
+                <LabelPill key={label.id} label={label} variant="outline" className="max-w-56" />
+              )
+            )}
             {overflowText && <CountPill text={overflowText} />}
           </div>
         </Tooltip>

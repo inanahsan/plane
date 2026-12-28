@@ -110,6 +110,7 @@ def issue_on_results(
         "sort_order",
         "completed_at",
         "estimate_point",
+        "reviewer",
         "priority",
         "start_date",
         "target_date",

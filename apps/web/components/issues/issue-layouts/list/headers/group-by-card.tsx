@@ -7,10 +7,10 @@
 import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
-import { AddOutline, CircleDashedOutline } from "@makeplane/propel/icons";
+import { AddOutline, ChevronRightOutline, CircleDashedOutline } from "@makeplane/propel/icons";
 // types
 import { setToast } from "@plane/blocks/toast";
-import type { TIssue, ISearchIssueResponse, TIssueGroupByOptions } from "@plane/types";
+import type { IGroupByColumn, TIssue, ISearchIssueResponse, TIssueGroupByOptions } from "@plane/types";
 import { useTranslation } from "@plane/i18n";
 // ui
 import { Icon } from "@makeplane/propel/components/icon";
@@ -30,6 +30,7 @@ interface IHeaderGroupByCard {
   groupID: string;
   groupBy: TIssueGroupByOptions;
   icon?: React.ReactNode;
+  badge?: IGroupByColumn["badge"];
   title: string;
   count: number;
   pointsTotal?: number;
@@ -49,6 +50,7 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
   const {
     groupID,
     icon,
+    badge,
     title,
     count,
     pointsTotal = 0,
@@ -117,18 +119,30 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
             />
           </div>
         )}
-        <div className="grid flex-shrink-0 place-items-center overflow-hidden">
-          {icon ?? <CircleDashedOutline className="size-3.5" />}
-        </div>
-
         <button
           type="button"
           aria-label={title}
           aria-expanded={isExpanded}
-          className="relative flex w-full min-w-0 cursor-pointer flex-row items-center gap-1 rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
+          className="relative flex min-w-0 cursor-pointer flex-row items-center gap-1 rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
           onClick={() => handleCollapsedGroups(groupID)}
         >
-          <span className="line-clamp-1 inline-block truncate text-body-sm-medium text-primary">{title}</span>
+          <ChevronRightOutline className={cn("size-4 shrink-0 text-tertiary", { "rotate-90": isExpanded })} />
+          {badge ? (
+            <span
+              className="flex min-w-0 items-center gap-1 rounded-md px-1.5 text-body-xs-medium leading-5 uppercase"
+              style={{ backgroundColor: badge.backgroundColor, color: badge.textColor }}
+            >
+              {badge.icon}
+              <span className="truncate">{title}</span>
+            </span>
+          ) : (
+            <>
+              <span className="grid shrink-0 place-items-center overflow-hidden">
+                {icon ?? <CircleDashedOutline className="size-3.5" />}
+              </span>
+              <span className="truncate text-body-sm-medium text-primary">{title}</span>
+            </>
+          )}
           <span className="pl-2 text-body-xs-medium text-tertiary">{count || 0}</span>
           {pointsTotal > 0 && (
             <span className="pl-2 text-body-xs-medium text-tertiary">
@@ -136,7 +150,6 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
               {isPointsTotalPartial && "+"} pts
             </span>
           )}
-          <span className="px-2.5" />
         </button>
 
         {!disableIssueCreation &&

@@ -45,11 +45,12 @@ import type {
   IIssueDisplayFilterOptions,
   TGetColumns,
   TSpreadsheetColumn,
+  TStateGroups,
 } from "@plane/types";
 import { EIssuesStoreType } from "@plane/types";
 // plane ui
 
-import { renderFormattedDate, getFileURL } from "@plane/utils";
+import { renderFormattedDate, getContrastRatio, getFileURL, hexToRgb } from "@plane/utils";
 // store
 import { store } from "@/lib/store-context";
 import { ISSUE_FILTER_DEFAULT_DATA } from "@/store/issue/helpers/base-issues.store";
@@ -239,6 +240,18 @@ const getModuleColumns = (): IGroupByColumn[] | undefined => {
   return modules;
 };
 
+const getStateBadge = (stateGroup: TStateGroups, color: string): IGroupByColumn["badge"] => {
+  const rgb = hexToRgb(color);
+  const black = { r: 0, g: 0, b: 0 };
+  const white = { r: 255, g: 255, b: 255 };
+  const textColor = getContrastRatio(rgb, black) >= getContrastRatio(rgb, white) ? "#000000" : "#ffffff";
+  return {
+    backgroundColor: color,
+    textColor,
+    icon: <StateGroupIcon stateGroup={stateGroup} color={textColor} />,
+  };
+};
+
 const getStateColumns = ({ projectId }: TGetColumns): IGroupByColumn[] | undefined => {
   const { getProjectStates, projectStates } = store.state;
   const _states = projectId ? getProjectStates(projectId) : projectStates;
@@ -252,6 +265,7 @@ const getStateColumns = ({ projectId }: TGetColumns): IGroupByColumn[] | undefin
         <StateGroupIcon stateGroup={state.group} color={state.color} size={EIconSize.LG} percentage={state.order} />
       </div>
     ),
+    badge: getStateBadge(state.group, state.color),
     payload: { state_id: state.id },
   }));
 };
@@ -267,6 +281,7 @@ const getStateGroupColumns = (): IGroupByColumn[] => {
         <StateGroupIcon stateGroup={stateGroup.key} size={EIconSize.LG} />
       </div>
     ),
+    badge: getStateBadge(stateGroup.key, stateGroup.color),
     payload: {},
   }));
 };

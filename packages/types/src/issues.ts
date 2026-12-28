@@ -137,6 +137,8 @@ export interface IGroupByColumn {
   id: string;
   name: string;
   icon?: React.ReactElement | undefined;
+  /** Solid pill a list header shows instead of the plain icon and name, e.g. for states. */
+  badge?: { backgroundColor: string; textColor: string; icon: React.ReactElement };
   payload: Partial<TIssue>;
   isDropDisabled?: boolean;
   dropErrorMessage?: string;

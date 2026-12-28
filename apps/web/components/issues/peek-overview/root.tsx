@@ -17,6 +17,7 @@ import { EIssueServiceType, EIssuesStoreType } from "@plane/types";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssues } from "@/hooks/store/use-issues";
+import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useWorkItemProperties } from "@/hooks/use-issue-properties";
@@ -59,6 +60,7 @@ export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWor
     storeType === EIssuesStoreType.EPIC ? EIssueServiceType.EPICS : EIssueServiceType.ISSUES
   );
   // Project pages load these themselves; opened from elsewhere (e.g. Home), the panel would show raw ids.
+  const { fetchProjectDetails } = useProject();
   const { fetchLabels, fetchModules, fetchCycles, fetchEstimates } = useProjectIssueProperties();
   const peekWorkspaceSlug = peekIssue?.workspaceSlug;
   const peekProjectId = peekIssue?.projectId;
@@ -67,9 +69,13 @@ export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWor
       ? `PEEK_PROJECT_PROPERTIES_${peekWorkspaceSlug}_${peekProjectId}`
       : null,
     () =>
-      Promise.allSettled(
-        [fetchLabels, fetchModules, fetchCycles, fetchEstimates].map((fetch) => fetch(peekWorkspaceSlug, peekProjectId))
-      ),
+      Promise.allSettled([
+        // the workspace-level project list omits `estimate`, which hides the Estimate row
+        fetchProjectDetails(peekWorkspaceSlug!, peekProjectId!),
+        ...[fetchLabels, fetchModules, fetchCycles, fetchEstimates].map((fetch) =>
+          fetch(peekWorkspaceSlug, peekProjectId)
+        ),
+      ]),
     { revalidateIfStale: false, revalidateOnFocus: false }
   );
   // state
