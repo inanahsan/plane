@@ -150,5 +150,6 @@ export class Estimate implements IEstimate {
         }
       });
     }
+    return estimatePoint;
   };
 }

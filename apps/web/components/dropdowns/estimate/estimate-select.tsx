@@ -10,6 +10,7 @@ import { useParams } from "next/navigation";
 // plane imports
 import type { EstimateOption } from "@plane/blocks/property-select";
 import { EstimateSelect as EstimateSelectBlock } from "@plane/blocks/property-select";
+import { setToast } from "@plane/blocks/toast";
 import type { SelectTooltip, SelectTooltipOverride, SelectVariant } from "@plane/blocks/select";
 import { useTranslation } from "@plane/i18n";
 import { EEstimateSystem } from "@plane/types";
@@ -59,6 +60,22 @@ function toEstimateOptions(estimate: IEstimate | undefined, search: string | und
   });
 }
 
+const MIN_TYPED_POINTS = 0.1;
+const MAX_TYPED_POINTS = 100;
+/** Marks the option for a typed value that has no estimate point yet; it is created on selection. */
+const NEW_POINT_PREFIX = "new:";
+
+/** Options for a points estimate: a typed number comes first, as its existing point or as a new one. */
+function toPointsOptions(estimate: IEstimate, search: string | undefined): EstimateOption[] {
+  const matches = toEstimateOptions(estimate, search);
+  const typed = search?.trim() ?? "";
+  const number = /^(\d+\.?\d*|\.\d+)$/.test(typed) ? Number(typed) : NaN;
+  if (!(number >= MIN_TYPED_POINTS && number <= MAX_TYPED_POINTS)) return matches;
+  const exact = toEstimateOptions(estimate, undefined).find((option) => Number(option.displayValue) === number);
+  const first = exact ?? { id: `${NEW_POINT_PREFIX}${number}`, displayValue: String(number) };
+  return [first, ...matches.filter((option) => option.id !== first.id)];
+}
+
 export const EstimateSelect = observer(function EstimateSelect(props: Props) {
   const { value, onChange, projectId, variant, disabled, placeholder, onClose, className, tooltip, tabIndex } = props;
   // i18n
@@ -99,10 +116,33 @@ export const EstimateSelect = observer(function EstimateSelect(props: Props) {
       if (!projectId || !areEstimateEnabledByProjectId(projectId)) return { results: [] };
 
       const activeEstimate = await resolveActiveEstimate();
-      return { results: toEstimateOptions(activeEstimate, search) };
+      const isPoints = activeEstimate?.type === EEstimateSystem.POINTS;
+      return {
+        results: isPoints ? toPointsOptions(activeEstimate, search) : toEstimateOptions(activeEstimate, search),
+      };
     },
     [projectId, areEstimateEnabledByProjectId, resolveActiveEstimate]
   );
+
+  const handleChange = async (id: string) => {
+    // CE change: a clear emits `null`, not `undefined` — JSON serialization drops `undefined` keys,
+    // so the server would otherwise keep the old estimate.
+    if (!id.startsWith(NEW_POINT_PREFIX)) return onChange(id || null);
+    if (!workspaceSlug || !projectId) return;
+    try {
+      const point = await estimate.creteEstimatePoint(workspaceSlug.toString(), projectId, {
+        key: (estimate.estimatePointIds?.length ?? 0) + 1,
+        value: id.slice(NEW_POINT_PREFIX.length),
+      });
+      if (!point?.id) throw new Error("Estimate point was not created");
+      onChange(point.id);
+    } catch {
+      setToast({ type: "error", title: t("toast.error"), message: "Points could not be saved. Please try again." });
+      return;
+    }
+    // The server renumbers the keys that sorting uses; the new point itself is already in the store.
+    getProjectEstimates(workspaceSlug.toString(), projectId).catch(() => {});
+  };
 
   const displayValue = value ? getEstimatePointDisplayValue(estimate, value) : undefined;
   const selected: EstimateOption | null = value && displayValue !== undefined ? { id: value, displayValue } : null;
@@ -111,9 +151,10 @@ export const EstimateSelect = observer(function EstimateSelect(props: Props) {
     <EstimateSelectBlock
       getValues={getValues}
       value={selected}
-      // CE change: a clear emits `null`, not `undefined` — JSON serialization drops `undefined` keys,
-      // so the server would otherwise keep the old estimate.
-      onChange={(id) => onChange(id || null)}
+      onChange={handleChange}
+      searchPlaceholder={
+        estimate?.type === EEstimateSystem.POINTS ? `Type ${MIN_TYPED_POINTS} to ${MAX_TYPED_POINTS}` : undefined
+      }
       variant={variant}
       disabled={disabled}
       placeholder={placeholder}

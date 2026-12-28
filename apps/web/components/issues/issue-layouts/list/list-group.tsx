@@ -22,13 +22,14 @@ import type {
   IIssueDisplayProperties,
   TIssueKanbanFilters,
 } from "@plane/types";
-import { EIssueLayoutTypes } from "@plane/types";
+import { EIssueLayoutTypes, EEstimateSystem } from "@plane/types";
 import { Row } from "@plane/blocks/layout";
 import { cn } from "@plane/utils";
 // components
 import { ListLoaderItemRow } from "@/components/ui/loader/layouts/list-layout-loader";
 import { useWorkFlowFDragNDrop } from "@/components/workflow";
 // hooks
+import { useProjectEstimates } from "@/hooks/store/estimates";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
@@ -127,6 +128,19 @@ export const ListGroup = observer(function ListGroup(props: Props) {
     nextPageResults === undefined && groupIssueCount !== undefined && groupIssueIds
       ? groupIssueIds.length < groupIssueCount
       : !!nextPageResults;
+
+  // resolved per issue because a group can mix projects, each with its own estimate system
+  const { areEstimateEnabledByProjectId, currentActiveEstimateIdByProjectId, estimateById } = useProjectEstimates();
+  const pointsTotal = displayProperties?.estimate
+    ? (groupIssueIds ?? []).reduce((sum, issueId) => {
+        const issue = issuesMap[issueId];
+        if (!issue?.project_id || !issue.estimate_point || !areEstimateEnabledByProjectId(issue.project_id)) return sum;
+        const estimateId = currentActiveEstimateIdByProjectId(issue.project_id);
+        const estimate = estimateId ? estimateById(estimateId) : undefined;
+        if (estimate?.type !== EEstimateSystem.POINTS) return sum;
+        return sum + (Number(estimate.estimatePointById(issue.estimate_point)?.value) || 0);
+      }, 0)
+    : 0;
 
   const loadMore = isPaginating ? (
     <ListLoaderItemRow />
@@ -274,6 +288,8 @@ export const ListGroup = observer(function ListGroup(props: Props) {
           icon={group.icon}
           title={group.name}
           count={groupIssueCount}
+          pointsTotal={pointsTotal}
+          isPointsTotalPartial={shouldLoadMore}
           issuePayload={group.payload}
           canEditProperties={canEditProperties}
           disableIssueCreation={

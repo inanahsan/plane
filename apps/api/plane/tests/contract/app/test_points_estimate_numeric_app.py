@@ -217,3 +217,22 @@ def test_bulk_update_rejects_type_change_to_points_with_text_values(session_clie
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     small.refresh_from_db()
     assert small.value == "1"
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_typed_point_is_reused_or_created_in_numeric_order(session_client, workspace, project):
+    estimate, points = make_estimate(project, "points", ["0.5", "3", "25"])
+    url = f"{base(workspace, project)}/estimates/{estimate.id}/estimate-points/"
+
+    created = session_client.post(url, {"key": 4, "value": "3.75"}, format="json")
+    reused = session_client.post(url, {"key": 5, "value": "3.0"}, format="json")
+
+    assert created.status_code == reused.status_code == status.HTTP_200_OK
+    assert str(reused.data["id"]) == str(points[1].id)
+    assert list(estimate.points.order_by("key").values_list("key", "value")) == [
+        (1, "0.5"),
+        (2, "3"),
+        (3, "3.75"),
+        (4, "25"),
+    ]

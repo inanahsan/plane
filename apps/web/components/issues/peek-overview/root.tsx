@@ -6,7 +6,7 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { observer } from "mobx-react";
-import { usePathname } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 // Plane imports
 import useSWR from "swr";
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
@@ -20,6 +20,7 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useWorkItemProperties } from "@/hooks/use-issue-properties";
+import { useProjectIssueProperties } from "@/hooks/use-project-issue-properties";
 // local imports
 import type { TIssueOperations } from "../issue-detail";
 import { IssueView } from "./view";
@@ -34,6 +35,7 @@ export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWor
   const { t } = useTranslation();
   // router
   const pathname = usePathname();
+  const { projectId: routeProjectId } = useParams();
   // store hook
   const { allowPermissions } = useUserPermissions();
 
@@ -55,6 +57,20 @@ export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWor
     peekIssue?.workspaceSlug,
     peekIssue?.issueId,
     storeType === EIssuesStoreType.EPIC ? EIssueServiceType.EPICS : EIssueServiceType.ISSUES
+  );
+  // Project pages load these themselves; opened from elsewhere (e.g. Home), the panel would show raw ids.
+  const { fetchLabels, fetchModules, fetchCycles, fetchEstimates } = useProjectIssueProperties();
+  const peekWorkspaceSlug = peekIssue?.workspaceSlug;
+  const peekProjectId = peekIssue?.projectId;
+  useSWR(
+    peekWorkspaceSlug && peekProjectId && peekProjectId !== routeProjectId?.toString()
+      ? `PEEK_PROJECT_PROPERTIES_${peekWorkspaceSlug}_${peekProjectId}`
+      : null,
+    () =>
+      Promise.allSettled(
+        [fetchLabels, fetchModules, fetchCycles, fetchEstimates].map((fetch) => fetch(peekWorkspaceSlug, peekProjectId))
+      ),
+    { revalidateIfStale: false, revalidateOnFocus: false }
   );
   // state
   const [error, setError] = useState(false);

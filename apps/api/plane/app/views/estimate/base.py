@@ -7,6 +7,7 @@ import string
 import json
 
 # Django imports
+from django.db import transaction
 from django.utils import timezone
 
 # Third party imports
@@ -23,7 +24,7 @@ from plane.app.serializers import (
     EstimateReadSerializer,
 )
 from plane.utils.cache import invalidate_cache
-from plane.utils.estimate import NON_NUMERIC_ESTIMATE_ERROR, is_numeric_estimate
+from plane.utils.estimate import NON_NUMERIC_ESTIMATE_ERROR, estimate_to_float, is_numeric_estimate
 from plane.bgtasks.issue_activities_task import issue_activity
 
 
@@ -184,9 +185,24 @@ class EstimatePointEndpoint(BaseViewSet):
         value = request.data.get("value", "")
         if estimate.type == "points" and not is_numeric_estimate(value):
             return Response({"error": NON_NUMERIC_ESTIMATE_ERROR}, status=status.HTTP_400_BAD_REQUEST)
-        estimate_point = EstimatePoint.objects.create(
-            estimate_id=estimate_id, project_id=project_id, key=key, value=value
-        )
+        with transaction.atomic():
+            # Lock the estimate so two people typing the same new value can't create it twice
+            Estimate.objects.select_for_update().get(pk=estimate_id)
+            points = list(EstimatePoint.objects.filter(estimate_id=estimate_id)) if estimate.type == "points" else []
+            number = estimate_to_float(value)
+            estimate_point = next(
+                (p for p in points if is_numeric_estimate(p.value) and estimate_to_float(p.value) == number), None
+            )
+            if estimate_point is None:
+                estimate_point = EstimatePoint.objects.create(
+                    estimate_id=estimate_id, project_id=project_id, key=key, value=value
+                )
+                if estimate.type == "points":
+                    # Work items are ordered by key, so keys have to follow the numeric order
+                    points = sorted([*points, estimate_point], key=lambda p: (estimate_to_float(p.value), p.key))
+                    for index, point in enumerate(points, start=1):
+                        point.key = index
+                    EstimatePoint.objects.bulk_update(points, ["key"])
         serializer = EstimatePointSerializer(estimate_point).data
         return Response(serializer, status=status.HTTP_200_OK)
 

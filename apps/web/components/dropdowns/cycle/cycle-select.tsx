@@ -16,8 +16,8 @@ import type { ICycle, TCycleGroups, TPaginatedResponse } from "@plane/types";
 // hooks
 import { useCycle } from "@/hooks/store/use-cycle";
 
-/** Statuses a work item can be assigned to — completed cycles are never offered. */
-const DEFAULT_CYCLE_STATUSES: TCycleGroups[] = ["current", "upcoming", "draft"];
+/** Statuses a work item can be assigned to. Completed cycles are allowed and listed last. */
+const DEFAULT_CYCLE_STATUSES: TCycleGroups[] = ["current", "upcoming", "draft", "completed"];
 
 type CycleSelectWebProps = {
   /** Project whose cycles are offered. */
@@ -30,7 +30,7 @@ type CycleSelectWebProps = {
   disabled?: boolean;
   placeholder?: string;
   onClose?: () => void;
-  /** Status filter. Defaults to `["current", "upcoming", "draft"]`. */
+  /** Status filter. Defaults to every status. */
   status?: TCycleGroups[];
   /** Adds a "No cycle" row that clears the selection (emits `null`). Defaults to `true`. */
   clearable?: boolean;
@@ -113,6 +113,7 @@ export const CycleSelect = observer(function CycleSelect(props: CycleSelectWebPr
         .filter((cycle): cycle is ICycle => !!cycle)
         .filter((cycle) => statuses.has(getCycleStatus(cycle)))
         .filter((cycle) => !query || cycle.name.toLowerCase().includes(query))
+        .sort((a, b) => Number(getCycleStatus(a) === "completed") - Number(getCycleStatus(b) === "completed"))
         .map(toOption);
       return { results, next_page_results: false };
     },

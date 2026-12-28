@@ -112,7 +112,6 @@ export const CycleIssuesHeader = observer(function CycleIssuesHeader() {
 
   // derived values
   const cycleDetails = cycleId ? getCycleById(cycleId.toString()) : undefined;
-  const isCompletedCycle = cycleDetails?.status?.toLocaleLowerCase() === "completed";
   const canUserCreateIssue = allowPermissions(
     [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
     EUserPermissionsLevel.PROJECT
@@ -243,17 +242,15 @@ export const CycleIssuesHeader = observer(function CycleIssuesHeader() {
                     onClick={() => setAnalyticsModal(true)}
                   />
                 </span>
-                {!isCompletedCycle && (
-                  <Button
-                    variant="primary"
-                    size="md"
-                    stretch="auto"
-                    label={t("issue.add.label")}
-                    onClick={() => {
-                      toggleCreateIssueModal(true, EIssuesStoreType.CYCLE);
-                    }}
-                  />
-                )}
+                <Button
+                  variant="primary"
+                  size="md"
+                  stretch="auto"
+                  label={t("issue.add.label")}
+                  onClick={() => {
+                    toggleCreateIssueModal(true, EIssuesStoreType.CYCLE);
+                  }}
+                />
               </>
             )}
             <IconButton
