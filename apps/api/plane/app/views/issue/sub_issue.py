@@ -179,6 +179,7 @@ class SubIssuesEndpoint(BaseAPIView):
                 "sort_order",
                 "completed_at",
                 "estimate_point",
+                "reviewer",
                 "priority",
                 "start_date",
                 "target_date",

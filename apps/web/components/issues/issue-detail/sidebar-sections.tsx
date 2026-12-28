@@ -22,6 +22,7 @@ import { calculateTimeAgo, cn, renderFormattedDate } from "@plane/utils";
 // components
 import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/property-list-item";
 import { EstimateSelect } from "@/components/dropdowns/estimate/estimate-select";
+import { MemberSelect } from "@/components/dropdowns/member/member-select";
 import { IssueParentSelectRoot } from "@/components/issues/parent-select-root";
 // hooks
 import { useProjectEstimates } from "@/hooks/store/estimates";
@@ -138,6 +139,24 @@ export const IssueDetailSidebarSections = observer(function IssueDetailSidebarSe
                 variant="select-ghost-md"
                 className="h-8"
                 placeholder={t("common.none")}
+                tooltip
+              />
+            </SidebarPropertyListItem>
+          )}
+
+          {projectId && (
+            <SidebarPropertyListItem icon={UserOutline} label="Reviewer">
+              <MemberSelect
+                value={issue.reviewer ?? null}
+                onChange={(val: string) =>
+                  issueOperations.update(workspaceSlug, projectId, issueId, { reviewer: val || null })
+                }
+                projectId={projectId}
+                disabled={disabled}
+                variant="select-ghost-md"
+                className="h-8"
+                placeholder={t("common.none")}
+                clearable
                 tooltip
               />
             </SidebarPropertyListItem>

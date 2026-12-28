@@ -205,6 +205,15 @@ class IssueCreateSerializer(BaseSerializer):
         ):
             raise serializers.ValidationError("Estimate point is not valid please pass a valid estimate_point_id")
 
+        # Validate reviewer is a project member
+        if attrs.get("reviewer") and not ProjectMember.objects.filter(
+            project_id=self.context.get("project_id"),
+            role__gte=15,
+            is_active=True,
+            member_id=attrs.get("reviewer").id,
+        ).exists():
+            raise serializers.ValidationError("Reviewer is not valid please pass a valid member id")
+
         return attrs
 
     def create(self, validated_data):
@@ -804,6 +813,7 @@ class IssueSerializer(DynamicBaseSerializer):
             "sort_order",
             "completed_at",
             "estimate_point",
+            "reviewer",
             "priority",
             "start_date",
             "target_date",
