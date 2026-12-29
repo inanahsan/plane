@@ -20,6 +20,7 @@ export enum ChartXAxisProperty {
   CREATED_AT = "CREATED_AT",
   COMPLETED_AT = "COMPLETED_AT",
   CREATED_BY = "CREATED_BY",
+  REVIEWER = "REVIEWER",
   WORK_ITEM_TYPES = "WORK_ITEM_TYPES",
   PROJECTS = "PROJECTS",
   EPICS = "EPICS",
@@ -94,3 +95,22 @@ export interface IAnalyticsParams {
   y_axis: ChartYAxisMetric;
   group_by?: ChartXAxisProperty;
 }
+
+// dashboard types
+
+export type TDashboardCard = {
+  id: string;
+  title: string;
+  chart: "number" | "bar" | "pie";
+  metric: ChartYAxisMetric.WORK_ITEM_COUNT | ChartYAxisMetric.ESTIMATE_POINT_COUNT;
+  status: "all" | "open" | "completed" | "overdue";
+  x_axis: ChartXAxisProperty;
+  project_ids: string[];
+};
+
+/** Stored as an analytic view, whose `query_dict` is free-form JSON. */
+export type TWorkspaceDashboard = {
+  id: string;
+  name: string;
+  query_dict: { cards: TDashboardCard[] };
+};

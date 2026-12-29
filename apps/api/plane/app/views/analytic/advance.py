@@ -306,8 +306,17 @@ class AdvanceAnalyticsChartEndpoint(AdvanceAnalyticsBaseView):
                 start_date, end_date = self.filters["chart_period_range"]
                 queryset = queryset.filter(created_at__date__gte=start_date, created_at__date__lte=end_date)
 
+            # Dashboard cards narrow the work items by status
+            work_item_status = request.GET.get("status", None)
+            if work_item_status == "completed":
+                queryset = queryset.filter(state__group="completed")
+            elif work_item_status in ("open", "overdue"):
+                queryset = queryset.exclude(state__group__in=["completed", "cancelled"])
+                if work_item_status == "overdue":
+                    queryset = queryset.filter(target_date__lt=timezone.localdate())
+
             return Response(
-                build_analytics_chart(queryset, x_axis, group_by),
+                build_analytics_chart(queryset, x_axis, group_by, y_axis=request.GET.get("y_axis", None)),
                 status=status.HTTP_200_OK,
             )
 

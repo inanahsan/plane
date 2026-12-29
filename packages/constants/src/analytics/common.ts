@@ -143,6 +143,14 @@ export const ANALYTICS_X_AXIS_VALUES: { value: ChartXAxisProperty; label: string
     label: "Assignee",
   },
   {
+    value: ChartXAxisProperty.REVIEWER,
+    label: "Reviewer",
+  },
+  {
+    value: ChartXAxisProperty.PROJECTS,
+    label: "Project",
+  },
+  {
     value: ChartXAxisProperty.ESTIMATE_POINTS,
     label: "Estimate point",
   },

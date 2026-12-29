@@ -11,6 +11,7 @@ import type {
   TAnalyticsTabsBase,
   TAnalyticsGraphsBase,
   TAnalyticsFilterParams,
+  TWorkspaceDashboard,
 } from "@plane/types";
 // services
 import { APIService } from "./api.service";
@@ -82,6 +83,45 @@ export class AnalyticsService extends APIService {
         ...params,
       },
     })
+      .then((res) => res?.data)
+      .catch((err) => {
+        throw err?.response?.data;
+      });
+  }
+
+  async getDashboards(workspaceSlug: string): Promise<TWorkspaceDashboard[]> {
+    return this.get(`/api/workspaces/${workspaceSlug}/analytic-view/`)
+      .then((res) =>
+        // analytic views saved by older Plane versions have no cards
+        (res.data as TWorkspaceDashboard[]).filter((dashboard) => Array.isArray(dashboard.query_dict?.cards))
+      )
+      .catch((err) => {
+        throw err?.response?.data;
+      });
+  }
+
+  async createDashboard(workspaceSlug: string, data: Omit<TWorkspaceDashboard, "id">): Promise<TWorkspaceDashboard> {
+    return this.post(`/api/workspaces/${workspaceSlug}/analytic-view/`, data)
+      .then((res) => res?.data)
+      .catch((err) => {
+        throw err?.response?.data;
+      });
+  }
+
+  async updateDashboard(
+    workspaceSlug: string,
+    dashboardId: string,
+    data: Partial<TWorkspaceDashboard>
+  ): Promise<TWorkspaceDashboard> {
+    return this.patch(`/api/workspaces/${workspaceSlug}/analytic-view/${dashboardId}/`, data)
+      .then((res) => res?.data)
+      .catch((err) => {
+        throw err?.response?.data;
+      });
+  }
+
+  async deleteDashboard(workspaceSlug: string, dashboardId: string): Promise<void> {
+    return this.delete(`/api/workspaces/${workspaceSlug}/analytic-view/${dashboardId}/`)
       .then((res) => res?.data)
       .catch((err) => {
         throw err?.response?.data;

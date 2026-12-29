@@ -72,6 +72,12 @@ export const coreRoutes: RouteConfigEntry[] = [
           route(":workspaceSlug/analytics/:tabId", "./(all)/[workspaceSlug]/(projects)/analytics/[tabId]/page.tsx"),
         ]),
 
+        // Dashboards
+        route(
+          ":workspaceSlug/dashboards/:dashboardId?",
+          "./(all)/[workspaceSlug]/(projects)/dashboards/[[dashboardId]]/page.tsx"
+        ),
+
         // Browse
         layout("./(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout.tsx", [
           route(":workspaceSlug/browse/:workItem", "./(all)/[workspaceSlug]/(projects)/browse/[workItem]/page.tsx"),

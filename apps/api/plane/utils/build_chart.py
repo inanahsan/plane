@@ -7,11 +7,19 @@ from typing import Dict, Any, Tuple, Optional, List, Union
 
 # Django imports
 from django.db.models import (
+    Aggregate,
+    Case,
     Count,
     F,
+    FilteredRelation,
+    FloatField,
+    Q,
     QuerySet,
-    Aggregate,
+    Sum,
+    Value,
+    When,
 )
+from django.db.models.functions import Cast
 
 from plane.db.models import Issue
 from rest_framework.exceptions import ValidationError
@@ -31,6 +39,8 @@ x_axis_mapper = {
     "CREATED_AT": "CREATED_AT",
     "COMPLETED_AT": "COMPLETED_AT",
     "CREATED_BY": "CREATED_BY",
+    "REVIEWER": "REVIEWER",
+    "PROJECTS": "PROJECTS",
 }
 
 
@@ -41,37 +51,33 @@ def get_y_axis_filter(y_axis: str) -> Dict[str, Any]:
     return filter_mapping.get(y_axis, {})
 
 
-def get_x_axis_field() -> Dict[str, Tuple[str, str, Optional[Dict[str, Any]]]]:
+def get_x_axis_field() -> Dict[str, Tuple[str, str, Optional[str]]]:
+    """
+    Map each axis to (id field, name field, soft-deletable relation).
+
+    Fields of a soft-deletable relation are read through its `active_<relation>` alias, which only joins live
+    rows: removed assignees, labels, cycles and modules are not counted, and the work item falls under "None".
+    """
     return {
         "STATES": ("state__id", "state__name", None),
         "STATE_GROUPS": ("state__group", "state__group", None),
-        "LABELS": (
-            "labels__id",
-            "labels__name",
-            {"label_issue__deleted_at__isnull": True},
-        ),
+        "LABELS": ("active_label_issue__label_id", "active_label_issue__label__name", "label_issue"),
         "ASSIGNEES": (
-            "assignees__id",
-            "assignees__display_name",
-            {"issue_assignee__deleted_at__isnull": True},
+            "active_issue_assignee__assignee_id",
+            "active_issue_assignee__assignee__display_name",
+            "issue_assignee",
         ),
         "ESTIMATE_POINTS": ("estimate_point__key", "estimate_point__value", None),
-        "CYCLES": (
-            "issue_cycle__cycle_id",
-            "issue_cycle__cycle__name",
-            {"issue_cycle__deleted_at__isnull": True},
-        ),
-        "MODULES": (
-            "issue_module__module_id",
-            "issue_module__module__name",
-            {"issue_module__deleted_at__isnull": True},
-        ),
+        "CYCLES": ("active_issue_cycle__cycle_id", "active_issue_cycle__cycle__name", "issue_cycle"),
+        "MODULES": ("active_issue_module__module_id", "active_issue_module__module__name", "issue_module"),
         "PRIORITY": ("priority", "priority", None),
         "START_DATE": ("start_date", "start_date", None),
         "TARGET_DATE": ("target_date", "target_date", None),
         "CREATED_AT": ("created_at__date", "created_at__date", None),
         "COMPLETED_AT": ("completed_at__date", "completed_at__date", None),
         "CREATED_BY": ("created_by_id", "created_by__display_name", None),
+        "REVIEWER": ("reviewer_id", "reviewer__display_name", None),
+        "PROJECTS": ("project_id", "project__name", None),
     }
 
 
@@ -155,6 +161,7 @@ def build_analytics_chart(
     x_axis: str,
     group_by: Optional[str] = None,
     date_filter: Optional[str] = None,
+    y_axis: Optional[str] = None,
 ) -> Dict[str, Union[List[Dict[str, Any]], Dict[str, str]]]:
     # Validate x_axis
     if x_axis not in x_axis_mapper:
@@ -166,17 +173,28 @@ def build_analytics_chart(
 
     field_mapping = get_x_axis_field()
 
-    id_field, name_field, additional_filter = field_mapping.get(x_axis, (None, None, {}))
-    group_field, group_name_field, group_additional_filter = field_mapping.get(group_by, (None, None, {}))
-
-    # Apply additional filters if they exist
-    if additional_filter or {}:
-        queryset = queryset.filter(**additional_filter)
-
-    if group_additional_filter or {}:
-        queryset = queryset.filter(**group_additional_filter)
+    id_field, name_field, relation = field_mapping[x_axis]
+    group_field, group_name_field, group_relation = field_mapping.get(group_by, (None, None, None))
 
     aggregate_func = Count("id", distinct=True)
+    if y_axis == "ESTIMATE_POINT_COUNT":
+        # Sum() has no per-issue distinct, so drop any row the caller's joins duplicated first
+        queryset = Issue.objects.filter(id__in=queryset.order_by().values("id"))
+        aggregate_func = Sum(
+            Case(
+                # estimate values are text and can also be categories such as "XL"
+                When(
+                    estimate_point__value__regex=r"^[0-9]+(\.[0-9]+)?$",
+                    then=Cast("estimate_point__value", FloatField()),
+                ),
+                default=Value(0.0),
+            )
+        )
+
+    for name in {relation, group_relation} - {None}:
+        queryset = queryset.annotate(
+            **{f"active_{name}": FilteredRelation(name, condition=Q(**{f"{name}__deleted_at__isnull": True}))}
+        )
 
     if group_field:
         response, schema = build_grouped_chart_response(

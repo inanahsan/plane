@@ -148,6 +148,7 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
     cycle_id: t("common.cycle"),
     module_id: t("common.module"),
     assignee_id: t("common.assignees"),
+    reviewer_id: "Reviewer",
     mention_id: t("mentions"),
     created_by_id: t("common.created_by"),
     subscriber_id: t("rich_filters.properties.subscriber"),
@@ -257,6 +258,27 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
         ...operatorConfigs,
       }),
     [isFilterEnabled, members, operatorConfigs, filterLabels.assignee_id]
+  );
+
+  // reviewer filter config
+  const reviewerFilterConfig = useMemo(
+    () =>
+      getAssigneeFilterConfig<TWorkItemFilterProperty>("reviewer_id")({
+        label: filterLabels.reviewer_id,
+        isEnabled: isFilterEnabled("reviewer_id") && members !== undefined,
+        filterIcon: UserOutline,
+        members: members ?? [],
+        getOptionIcon: (memberDetails) => (
+          <Avatar
+            alt={memberDetails.display_name}
+            fallback={memberDetails.display_name?.[0]?.toUpperCase()}
+            src={getFileURL(memberDetails.avatar_url)}
+            size="2xs"
+          />
+        ),
+        ...operatorConfigs,
+      }),
+    [isFilterEnabled, members, operatorConfigs, filterLabels.reviewer_id]
   );
 
   // mention filter config
@@ -403,6 +425,7 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
       stateFilterConfig,
       stateGroupFilterConfig,
       assigneeFilterConfig,
+      reviewerFilterConfig,
       priorityFilterConfig,
       projectFilterConfig,
       mentionFilterConfig,
@@ -424,6 +447,7 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
       cycle_id: cycleFilterConfig,
       module_id: moduleFilterConfig,
       assignee_id: assigneeFilterConfig,
+      reviewer_id: reviewerFilterConfig,
       mention_id: mentionFilterConfig,
       created_by_id: createdByFilterConfig,
       subscriber_id: subscriberFilterConfig,
