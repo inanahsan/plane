@@ -40,6 +40,7 @@ from .issue import (
     IssueMention,
     IssueReaction,
     IssueRelation,
+    IssueReviewer,
     IssueSequence,
     IssueSubscriber,
     IssueVote,

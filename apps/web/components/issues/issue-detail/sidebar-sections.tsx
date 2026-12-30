@@ -145,12 +145,11 @@ export const IssueDetailSidebarSections = observer(function IssueDetailSidebarSe
           )}
 
           {projectId && (
-            <SidebarPropertyListItem icon={UserOutline} label="Reviewer">
+            <SidebarPropertyListItem icon={UserOutline} label="Reviewers">
               <MemberSelect
-                value={issue.reviewer ?? null}
-                onChange={(val: string) =>
-                  issueOperations.update(workspaceSlug, projectId, issueId, { reviewer: val || null })
-                }
+                value={issue.reviewer_ids ?? []}
+                onChange={(val) => issueOperations.update(workspaceSlug, projectId, issueId, { reviewer_ids: val })}
+                multiple
                 projectId={projectId}
                 disabled={disabled}
                 variant="select-ghost-md"

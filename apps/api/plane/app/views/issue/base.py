@@ -67,6 +67,7 @@ from plane.utils.grouper import (
     issue_group_values,
     issue_on_results,
     issue_queryset_grouper,
+    reviewer_ids_annotation,
 )
 from plane.utils.host import base_host
 from plane.utils.serializers import writable_data
@@ -180,7 +181,6 @@ class IssueListEndpoint(BaseAPIView):
                 "sort_order",
                 "completed_at",
                 "estimate_point",
-                "reviewer",
                 "priority",
                 "start_date",
                 "target_date",
@@ -191,6 +191,7 @@ class IssueListEndpoint(BaseAPIView):
                 "module_ids",
                 "label_ids",
                 "assignee_ids",
+                "reviewer_ids",
                 "sub_issues_count",
                 "created_at",
                 "updated_at",
@@ -446,7 +447,6 @@ class IssueViewSet(BaseViewSet):
                     "sort_order",
                     "completed_at",
                     "estimate_point",
-                    "reviewer",
                     "priority",
                     "start_date",
                     "target_date",
@@ -457,6 +457,7 @@ class IssueViewSet(BaseViewSet):
                     "module_ids",
                     "label_ids",
                     "assignee_ids",
+                    "reviewer_ids",
                     "sub_issues_count",
                     "created_at",
                     "updated_at",
@@ -541,6 +542,7 @@ class IssueViewSet(BaseViewSet):
                     ),
                     Value([], output_field=ArrayField(UUIDField())),
                 ),
+                reviewer_ids=reviewer_ids_annotation(),
                 assignee_ids=Coalesce(
                     Subquery(
                         IssueAssignee.objects.filter(
@@ -645,6 +647,7 @@ class IssueViewSet(BaseViewSet):
                     ),
                     Value([], output_field=ArrayField(UUIDField())),
                 ),
+                reviewer_ids=reviewer_ids_annotation(),
                 assignee_ids=Coalesce(
                     ArrayAgg(
                         "assignees__id",
@@ -880,7 +883,6 @@ class IssuePaginatedViewSet(BaseViewSet):
             "sort_order",
             "completed_at",
             "estimate_point",
-            "reviewer",
             "priority",
             "start_date",
             "target_date",
@@ -897,6 +899,7 @@ class IssuePaginatedViewSet(BaseViewSet):
             "module_ids",
             "label_ids",
             "assignee_ids",
+            "reviewer_ids",
             "link_count",
             "attachment_count",
             "sub_issues_count",
@@ -939,6 +942,7 @@ class IssuePaginatedViewSet(BaseViewSet):
                 ),
                 Value([], output_field=ArrayField(UUIDField())),
             ),
+            reviewer_ids=reviewer_ids_annotation(),
             assignee_ids=Coalesce(
                 Subquery(
                     IssueAssignee.objects.filter(
@@ -1272,6 +1276,7 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
                     ),
                     Value([], output_field=ArrayField(UUIDField())),
                 ),
+                reviewer_ids=reviewer_ids_annotation(),
                 assignee_ids=Coalesce(
                     ArrayAgg(
                         "assignees__id",

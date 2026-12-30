@@ -171,8 +171,8 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
     if (updateIssue) await updateIssue(issue.project_id, issue.id, { assignee_ids: ids });
   };
 
-  const handleReviewer = async (id: string) => {
-    if (updateIssue) await updateIssue(issue.project_id, issue.id, { reviewer: id || null });
+  const handleReviewers = async (ids: string[]) => {
+    if (updateIssue) await updateIssue(issue.project_id, issue.id, { reviewer_ids: ids });
   };
 
   const handleModule = useCallback(
@@ -458,24 +458,24 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
     });
   }
 
-  // reviewer
+  // reviewers
   if (columns && !isEpic) {
+    const reviewerIds = issue.reviewer_ids ?? [];
     entries.push({
       key: "reviewer",
       hidePriority: getWorkItemPropertyHidePriority("assignee"),
       chip: chipShell(
         <MemberSelect
           projectId={issue?.project_id ?? undefined}
-          value={issue.reviewer ?? null}
-          onChange={handleReviewer}
+          value={reviewerIds}
+          onChange={handleReviewers}
           disabled={isReadOnly}
-          clearable
-          clearLabel="No reviewer"
-          variant={issue.reviewer ? "avatar-group-md" : "pill-md"}
-          tooltip={{ heading: "Reviewer" }}
+          multiple
+          variant={reviewerIds.length ? "avatar-group-md" : "pill-md"}
+          tooltip={{ heading: "Reviewers" }}
         />
       ),
-      menuRow: { icon: <Icon icon={AssigneeOutline} />, label: "Reviewer" },
+      menuRow: { icon: <Icon icon={AssigneeOutline} />, label: "Reviewers" },
     });
   }
 

@@ -36,6 +36,7 @@ export interface IWorkspaceDraftIssues {
   paginationInfo: Omit<TWorkspaceDraftPaginationInfo<TWorkspaceDraftIssue>, "results"> | undefined;
   issuesMap: Record<string, TWorkspaceDraftIssue>; // issue_id -> issue;
   issueMapIds: Record<string, string[]>; // workspace_id -> issue_ids;
+  groupedUnloadedPoints: Record<string, number>; // drafts are not grouped, so this stays empty
   // computed
   issueIds: string[];
   // computed functions
@@ -120,6 +121,7 @@ export class WorkspaceDraftIssues implements IWorkspaceDraftIssues {
   paginationInfo: Omit<TWorkspaceDraftPaginationInfo<TWorkspaceDraftIssue>, "results"> | undefined = undefined;
   issuesMap: Record<string, TWorkspaceDraftIssue> = {};
   issueMapIds: Record<string, string[]> = {};
+  groupedUnloadedPoints = {};
 
   constructor(public issueStore: IIssueRootStore) {
     makeObservable(this, {

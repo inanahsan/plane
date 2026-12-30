@@ -36,6 +36,7 @@ from plane.utils.grouper import (
     issue_group_values,
     issue_on_results,
     issue_queryset_grouper,
+    reviewer_ids_annotation,
 )
 from plane.utils.issue_filters import issue_filters
 from plane.utils.order_queryset import order_issue_queryset
@@ -235,6 +236,7 @@ class IssueArchiveViewSet(BaseViewSet):
                 )
             )
             .annotate(
+                reviewer_ids=reviewer_ids_annotation(),
                 is_subscribed=Exists(
                     IssueSubscriber.objects.filter(
                         workspace__slug=slug,

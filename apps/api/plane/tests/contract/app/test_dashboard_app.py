@@ -16,6 +16,7 @@ from plane.db.models import (
     EstimatePoint,
     Issue,
     IssueAssignee,
+    IssueReviewer,
     Project,
     ProjectMember,
     State,
@@ -38,12 +39,14 @@ def data(workspace, create_user):
     size = EstimatePoint.objects.create(estimate=estimate, key=3, value="XL", **common)
     yesterday = timezone.localdate() - timedelta(days=1)
     late = Issue.objects.create(
-        name="late", state=todo, reviewer=other, estimate_point=half, target_date=yesterday, **common
+        name="late", state=todo, estimate_point=half, target_date=yesterday, **common
     )
     Issue.objects.create(name="open", state=todo, estimate_point=size, **common)
-    Issue.objects.create(
-        name="done", state=done, reviewer=create_user, estimate_point=two, target_date=yesterday, **common
-    )
+    finished = Issue.objects.create(name="done", state=done, estimate_point=two, target_date=yesterday, **common)
+    # "late" has two reviewers; `other` was removed from "done"
+    IssueReviewer.objects.create(issue=late, reviewer=other, **common)
+    IssueReviewer.objects.create(issue=late, reviewer=create_user, **common)
+    IssueReviewer.objects.create(issue=finished, reviewer=other, **common).delete()
     # "late" moved from `other` to the user; "open" lost its only assignee
     IssueAssignee.objects.create(issue=late, assignee=other, **common).delete()
     IssueAssignee.objects.create(issue=late, assignee=create_user, **common)
@@ -87,7 +90,7 @@ class TestDashboard:
 
     def test_chart_people(self, session_client, workspace, data, create_user):
         me = create_user.display_name
-        assert self.chart(session_client, workspace, x_axis="REVIEWER") == {"other": 1, me: 1, "None": 1}
+        assert self.chart(session_client, workspace, x_axis="REVIEWER") == {"other": 1, me: 1, "None": 2}
         # removed assignees are not counted, and work items without one stay visible under "None"
         assert self.chart(session_client, workspace, x_axis="ASSIGNEES") == {me: 1, "None": 2}
 

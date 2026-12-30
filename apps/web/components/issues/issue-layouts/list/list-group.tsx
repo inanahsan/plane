@@ -109,7 +109,7 @@ export const ListGroup = observer(function ListGroup(props: Props) {
   const projectState = useProjectState();
 
   const {
-    issues: { getGroupIssueCount, getPaginationData, getIssueLoader },
+    issues: { getGroupIssueCount, getPaginationData, getIssueLoader, groupedUnloadedPoints },
   } = useIssuesStore();
 
   const [intersectionElement, setIntersectionElement] = useState<HTMLDivElement | null>(null);
@@ -139,7 +139,7 @@ export const ListGroup = observer(function ListGroup(props: Props) {
         const estimate = estimateId ? estimateById(estimateId) : undefined;
         if (estimate?.type !== EEstimateSystem.POINTS) return sum;
         return sum + (Number(estimate.estimatePointById(issue.estimate_point)?.value) || 0);
-      }, 0)
+      }, groupedUnloadedPoints[group.id] ?? 0)
     : 0;
 
   const loadMore = isPaginating ? (
@@ -290,7 +290,6 @@ export const ListGroup = observer(function ListGroup(props: Props) {
           title={group.name}
           count={groupIssueCount}
           pointsTotal={pointsTotal}
-          isPointsTotalPartial={shouldLoadMore}
           issuePayload={group.payload}
           canEditProperties={canEditProperties}
           disableIssueCreation={

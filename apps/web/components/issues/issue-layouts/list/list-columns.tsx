@@ -40,7 +40,7 @@ export function useListColumns(
   return [
     { key: "assignee", label: t("common.assignees"), width: 100, isShown: displayProperties.assignee },
     // shortcut: follows the Assignee toggle, give it its own display property if people want to hide it alone
-    { key: "reviewer", label: "Reviewer", width: 90, isShown: displayProperties.assignee && !isEpic },
+    { key: "reviewer", label: "Reviewers", width: 90, isShown: displayProperties.assignee && !isEpic },
     { key: "start_date", label: t("common.order_by.start_date"), width: 125, isShown: displayProperties.start_date },
     { key: "due_date", label: t("common.order_by.due_date"), width: 125, isShown: displayProperties.due_date },
     { key: "priority", label: t("common.priority"), width: 100, isShown: displayProperties.priority },

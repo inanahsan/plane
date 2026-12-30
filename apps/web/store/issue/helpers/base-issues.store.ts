@@ -59,6 +59,7 @@ export interface IBaseIssuesStore {
 
   groupedIssueIds: TGroupedIssues | TSubGroupedIssues | undefined; // object to store Issue Ids based on group or subgroup
   groupedIssueCount: TGroupedIssueCount; // map of groupId/subgroup and issue count of that particular group/subgroup
+  groupedUnloadedPoints: TGroupedIssueCount; // map of groupId/subgroup and the estimate points of its work items that are not loaded yet
   issuePaginationData: TIssuePaginationData; // map of groupId/subgroup and pagination Data of that particular group/subgroup
 
   //actions
@@ -179,6 +180,7 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
   issuePaginationData: TIssuePaginationData = {};
 
   groupedIssueCount: TGroupedIssueCount = {};
+  groupedUnloadedPoints: TGroupedIssueCount = {};
   //
   paginationOptions: IssuePaginationOptions | undefined = undefined;
 
@@ -207,6 +209,7 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
       groupedIssueIds: observable,
       issuePaginationData: observable,
       groupedIssueCount: observable,
+      groupedUnloadedPoints: observable,
 
       paginationOptions: observable,
       // computed
@@ -475,6 +478,7 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
     runInAction(() => {
       this.clear(shouldClearPaginationOptions);
       this.updateGroupedIssueIds(groupedIssues, groupedIssueCount);
+      this.updateUnloadedPoints(issuesResponse);
       this.loader[getGroupKey()] = undefined;
     });
 
@@ -505,6 +509,7 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
     // Update all the GroupIds to this Store's groupedIssueIds and update Individual group issue counts
     runInAction(() => {
       this.updateGroupedIssueIds(groupedIssues, groupedIssueCount, groupId, subGroupId);
+      this.updateUnloadedPoints(issuesResponse, groupId, subGroupId);
       this.loader[getGroupKey(groupId, subGroupId)] = undefined;
     });
 
@@ -1162,6 +1167,7 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
       this.groupedIssueIds = undefined;
       this.issuePaginationData = {};
       this.groupedIssueCount = {};
+      this.groupedUnloadedPoints = {};
       if (shouldClearPaginationOptions) {
         this.paginationOptions = undefined;
       }
@@ -1412,6 +1418,16 @@ export abstract class BaseIssuesStore implements IBaseIssuesStore {
         this.updateIssueGroup(issueSubGroup, [groupId, subGroupId]);
       }
     }
+  }
+
+  /** Stores the points of the work items that are still to be loaded, for one group or for every group in the response */
+  updateUnloadedPoints(issuesResponse: TIssuesResponse, groupId?: string, subGroupId?: string) {
+    const { results, unloaded_points = 0 } = issuesResponse;
+    if (!results || Array.isArray(results)) {
+      set(this.groupedUnloadedPoints, [getGroupKey(groupId, subGroupId)], unloaded_points);
+      return;
+    }
+    for (const key in results) set(this.groupedUnloadedPoints, [key], results[key].unloaded_points ?? 0);
   }
 
   /**

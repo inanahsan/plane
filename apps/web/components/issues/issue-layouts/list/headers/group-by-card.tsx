@@ -34,8 +34,6 @@ interface IHeaderGroupByCard {
   title: string;
   count: number;
   pointsTotal?: number;
-  /** true while the group still has unloaded work items, so the total is a lower bound */
-  isPointsTotalPartial?: boolean;
   issuePayload: Partial<TIssue>;
   canEditProperties: (projectId: string | undefined) => boolean;
   disableIssueCreation?: boolean;
@@ -54,7 +52,6 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
     title,
     count,
     pointsTotal = 0,
-    isPointsTotalPartial = false,
     issuePayload,
     canEditProperties,
     disableIssueCreation,
@@ -145,10 +142,7 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
           )}
           <span className="pl-2 text-body-xs-medium text-tertiary">{count || 0}</span>
           {pointsTotal > 0 && (
-            <span className="pl-2 text-body-xs-medium text-tertiary">
-              {Number(pointsTotal.toFixed(2))}
-              {isPointsTotalPartial && "+"} pts
-            </span>
+            <span className="pl-2 text-body-xs-medium text-tertiary">{Number(pointsTotal.toFixed(2))} pts</span>
           )}
         </button>
 

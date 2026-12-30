@@ -52,8 +52,8 @@ export type TBaseIssue = {
   priority: TIssuePriorities | null;
   label_ids: string[];
   assignee_ids: string[];
+  reviewer_ids: string[];
   estimate_point: string | null;
-  reviewer: string | null;
 
   sub_issues_count: number;
   attachment_count: number;
@@ -121,6 +121,7 @@ export type TIssueResponseResults =
               };
             };
         total_results: number;
+        unloaded_points?: number;
       };
     };
 
@@ -136,6 +137,8 @@ export type TIssuesResponse = {
   extra_stats: null;
   results: TIssueResponseResults;
   total_results: number;
+  /** estimate points of the work items after this page; set per group instead when the results are grouped */
+  unloaded_points?: number;
 };
 
 export type TBulkIssueProperties = Pick<

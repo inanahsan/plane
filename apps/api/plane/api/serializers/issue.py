@@ -21,6 +21,7 @@ from plane.db.models import (
     IssueLabel,
     IssueLink,
     IssueRelation,
+    IssueReviewer,
     Label,
     ProjectMember,
     State,
@@ -60,6 +61,11 @@ class IssueSerializer(BaseSerializer):
 
     labels = serializers.ListField(
         child=serializers.PrimaryKeyRelatedField(queryset=Label.objects.values_list("id", flat=True)),
+        write_only=True,
+        required=False,
+    )
+    reviewers = serializers.ListField(
+        child=serializers.PrimaryKeyRelatedField(queryset=User.objects.values_list("id", flat=True)),
         write_only=True,
         required=False,
     )
@@ -139,6 +145,23 @@ class IssueSerializer(BaseSerializer):
                 )
             data["assignees"] = list(valid_assignee_ids)
 
+        # Validate reviewers are from project
+        if data.get("reviewers"):
+            valid_reviewer_ids = set(
+                ProjectMember.objects.filter(
+                    project_id=self.context.get("project_id"),
+                    is_active=True,
+                    role__gte=15,
+                    member_id__in=data["reviewers"],
+                ).values_list("member_id", flat=True)
+            )
+            invalid_reviewer_ids = set(data["reviewers"]) - valid_reviewer_ids
+            if invalid_reviewer_ids:
+                raise serializers.ValidationError(
+                    f"Reviewers {list(invalid_reviewer_ids)} are not active members of this project"
+                )
+            data["reviewers"] = list(valid_reviewer_ids)
+
         # Validate labels are from project
         if data.get("labels", []):
             valid_label_ids = set(
@@ -184,6 +207,7 @@ class IssueSerializer(BaseSerializer):
     def create(self, validated_data):
         assignees = validated_data.pop("assignees", None)
         labels = validated_data.pop("labels", None)
+        reviewers = validated_data.pop("reviewers", None)
 
         project_id = self.context["project_id"]
         workspace_id = self.context["workspace_id"]
@@ -262,11 +286,15 @@ class IssueSerializer(BaseSerializer):
             except IntegrityError:
                 pass
 
+        if reviewers:
+            IssueReviewer.objects.set_for(issue, reviewers)
+
         return issue
 
     def update(self, instance, validated_data):
         assignees = validated_data.pop("assignees", None)
         labels = validated_data.pop("labels", None)
+        reviewers = validated_data.pop("reviewers", None)
 
         # Related models
         project_id = instance.project_id
@@ -316,6 +344,9 @@ class IssueSerializer(BaseSerializer):
             except IntegrityError:
                 pass
 
+        if reviewers is not None:
+            IssueReviewer.objects.set_for(instance, reviewers)
+
         # Time updation occues even when other related models are updated
         instance.updated_at = timezone.now()
         return super().update(instance, validated_data)
@@ -337,6 +368,11 @@ class IssueSerializer(BaseSerializer):
                     str(assignee)
                     for assignee in IssueAssignee.objects.filter(issue=instance).values_list("assignee_id", flat=True)
                 ]
+        if "reviewers" in self.fields:
+            data["reviewers"] = [
+                str(reviewer)
+                for reviewer in IssueReviewer.objects.filter(issue=instance).values_list("reviewer_id", flat=True)
+            ]
         if "labels" in self.fields:
             if "labels" in self.expand:
                 data["labels"] = LabelSerializer(

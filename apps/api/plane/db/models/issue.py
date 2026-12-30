@@ -133,13 +133,6 @@ class Issue(ChangeTrackerMixin, ProjectBaseModel):
         null=True,
         blank=True,
     )
-    reviewer = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        related_name="reviewing_issues",
-        null=True,
-        blank=True,
-    )
     name = models.CharField(max_length=255, verbose_name="Issue Name")
     description_json = models.JSONField(blank=True, default=dict)
     description_html = models.TextField(blank=True, default="<p></p>")
@@ -373,6 +366,56 @@ class IssueAssignee(ProjectBaseModel):
 
     def __str__(self):
         return f"{self.issue.name} {self.assignee.email}"
+
+
+class IssueReviewerManager(SoftDeletionManager):
+    def set_for(self, issue, reviewer_ids):
+        """Replace the reviewers of a work item."""
+        self.filter(issue=issue).delete()
+        self.bulk_create(
+            [
+                IssueReviewer(
+                    reviewer_id=reviewer_id,
+                    issue=issue,
+                    project_id=issue.project_id,
+                    workspace_id=issue.workspace_id,
+                    created_by_id=issue.created_by_id,
+                    updated_by_id=issue.updated_by_id,
+                )
+                for reviewer_id in reviewer_ids
+            ],
+            batch_size=10,
+            ignore_conflicts=True,
+        )
+
+
+class IssueReviewer(ProjectBaseModel):
+    # No matching many-to-many field on Issue: serializers listing every field would expose removed reviewers too
+    issue = models.ForeignKey(Issue, on_delete=models.CASCADE, related_name="issue_reviewer")
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="issue_reviewer",
+    )
+
+    objects = IssueReviewerManager()
+
+    class Meta:
+        unique_together = ["issue", "reviewer", "deleted_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["issue", "reviewer"],
+                condition=Q(deleted_at__isnull=True),
+                name="issue_reviewer_unique_issue_reviewer_when_deleted_at_null",
+            )
+        ]
+        verbose_name = "Issue Reviewer"
+        verbose_name_plural = "Issue Reviewers"
+        db_table = "issue_reviewers"
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"{self.issue.name} {self.reviewer.email}"
 
 
 class IssueLink(ProjectBaseModel):

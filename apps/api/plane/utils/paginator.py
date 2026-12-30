@@ -8,7 +8,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 # Django imports
-from django.db.models import Count, F, Window
+from django.db.models import Count, F, Q, Window
 from django.db.models.functions import RowNumber
 
 # Third party imports
@@ -16,6 +16,7 @@ from rest_framework.exceptions import ParseError
 from rest_framework.response import Response
 
 # Module imports
+from plane.db.models import Issue
 from plane.utils.order_queryset import ISSUE_GROUP_BY_ALLOWLIST
 
 
@@ -121,6 +122,8 @@ class OffsetPaginator:
         self.max_offset = max_offset
         self.on_results = on_results
         self.total_count_queryset = total_count_queryset
+        # Estimate points of the work items after the current page, so a client can show a full total
+        self.unloaded_points = 0
 
     def get_result(self, limit=1000, cursor=None):
         # offset is page #
@@ -166,6 +169,10 @@ class OffsetPaginator:
         # If the page is greater than 0, then set the previous cursor
         prev_cursor = Cursor(limit, page - 1, True, page > 0)
 
+        if self.queryset.model is Issue and next_cursor.has_results:
+            unloaded = Issue.objects.filter(COUNTED_POINTS, id__in=queryset[offset + limit :].values("id"))
+            self.unloaded_points = sum(float(v) for v in unloaded.values_list("estimate_point__value", flat=True))
+
         # Process the results
         results = results[:limit]
 
@@ -190,6 +197,15 @@ class OffsetPaginator:
 
     def process_results(self, results):
         raise NotImplementedError
+
+
+# Points that count towards a total: numeric values of the project's active points estimate
+COUNTED_POINTS = Q(
+    project__estimate__isnull=False,
+    estimate_point__estimate__type="points",
+    estimate_point__estimate__last_used=True,
+    estimate_point__value__regex=r"^[0-9]+(\.[0-9]+)?$",
+)
 
 
 class GroupedOffsetPaginator(OffsetPaginator):
@@ -271,6 +287,14 @@ class GroupedOffsetPaginator(OffsetPaginator):
         # Adjust cursors based on the grouped results for pagination
         next_cursor = Cursor(limit, page + 1, False, queryset.filter(row_number__gte=stop).exists())
 
+        self.unloaded_points = defaultdict(float)
+        if next_cursor.has_results:
+            unloaded = queryset.filter(COUNTED_POINTS, row_number__gte=stop)
+            for group, _, value in unloaded.values_list(
+                self.group_by_field_name, "id", "estimate_point__value"
+            ).distinct():
+                self.unloaded_points[str(group)] += float(value)
+
         # Add previous cursors
         prev_cursor = Cursor(limit, page - 1, True, page > 0)
 
@@ -320,6 +344,7 @@ class GroupedOffsetPaginator(OffsetPaginator):
             str(field): {
                 "results": [],
                 "total_results": total_group_dict.get(str(field), 0),
+                "unloaded_points": self.unloaded_points.get(str(field), 0),
             }
             for field in self.group_by_fields
         }
@@ -361,6 +386,7 @@ class GroupedOffsetPaginator(OffsetPaginator):
             str(group_id): {
                 "results": issues,
                 "total_results": total_group_dict.get(str(group_id)),
+                "unloaded_points": self.unloaded_points.get(str(group_id), 0),
             }
             for group_id, issues in grouped_by_field_name.items()
         }
@@ -749,6 +775,8 @@ class BasePaginator:
                 "count": cursor_result.__len__(),
                 "total_pages": cursor_result.max_hits,
                 "total_results": cursor_result.hits,
+                # grouped results carry their own value per group
+                "unloaded_points": 0 if group_by_field_name else getattr(paginator, "unloaded_points", 0),
                 "extra_stats": extra_stats,
                 "results": results,
             }

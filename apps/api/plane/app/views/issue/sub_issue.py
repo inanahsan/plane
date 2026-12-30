@@ -35,6 +35,7 @@ from plane.db.models import (
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.utils.timezone_converter import user_timezone_converter
 from collections import defaultdict
+from plane.utils.grouper import reviewer_ids_annotation
 from plane.utils.host import base_host
 from plane.utils.order_queryset import order_issue_queryset
 
@@ -118,6 +119,7 @@ class SubIssuesEndpoint(BaseAPIView):
                     ),
                     Value([], output_field=ArrayField(UUIDField())),
                 ),
+                reviewer_ids=reviewer_ids_annotation(),
                 assignee_ids=Coalesce(
                     Subquery(
                         IssueAssignee.objects.filter(
@@ -179,7 +181,6 @@ class SubIssuesEndpoint(BaseAPIView):
                 "sort_order",
                 "completed_at",
                 "estimate_point",
-                "reviewer",
                 "priority",
                 "start_date",
                 "target_date",
@@ -190,6 +191,7 @@ class SubIssuesEndpoint(BaseAPIView):
                 "module_ids",
                 "label_ids",
                 "assignee_ids",
+                "reviewer_ids",
                 "sub_issues_count",
                 "created_at",
                 "updated_at",

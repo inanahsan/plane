@@ -151,6 +151,7 @@ export const createIssuePayload: (projectId: string, formData: Partial<TIssue>) 
     priority: "none",
     label_ids: [],
     assignee_ids: [],
+    reviewer_ids: [],
     sub_issues_count: 0,
     attachment_count: 0,
     link_count: 0,

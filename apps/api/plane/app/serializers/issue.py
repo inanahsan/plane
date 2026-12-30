@@ -38,6 +38,7 @@ from plane.db.models import (
     CommentReaction,
     IssueVote,
     IssueRelation,
+    IssueReviewer,
     State,
     IssueVersion,
     IssueDescriptionVersion,
@@ -98,6 +99,11 @@ class IssueCreateSerializer(BaseSerializer):
         write_only=True,
         required=False,
     )
+    reviewer_ids = serializers.ListField(
+        child=serializers.PrimaryKeyRelatedField(queryset=User.objects.all()),
+        write_only=True,
+        required=False,
+    )
     project_id = serializers.UUIDField(source="project.id", read_only=True)
     workspace_id = serializers.UUIDField(source="workspace.id", read_only=True)
 
@@ -130,6 +136,7 @@ class IssueCreateSerializer(BaseSerializer):
         data["assignee_ids"] = assignee_ids if assignee_ids else []
         label_ids = self.initial_data.get("label_ids")
         data["label_ids"] = label_ids if label_ids else []
+        data["reviewer_ids"] = self.initial_data.get("reviewer_ids") or []
         return data
 
     def validate(self, attrs):
@@ -205,20 +212,21 @@ class IssueCreateSerializer(BaseSerializer):
         ):
             raise serializers.ValidationError("Estimate point is not valid please pass a valid estimate_point_id")
 
-        # Validate reviewer is a project member
-        if attrs.get("reviewer") and not ProjectMember.objects.filter(
-            project_id=self.context.get("project_id"),
-            role__gte=15,
-            is_active=True,
-            member_id=attrs.get("reviewer").id,
-        ).exists():
-            raise serializers.ValidationError("Reviewer is not valid please pass a valid member id")
+        # Validate reviewers are from project
+        if attrs.get("reviewer_ids"):
+            attrs["reviewer_ids"] = ProjectMember.objects.filter(
+                project_id=self.context.get("project_id"),
+                role__gte=15,
+                is_active=True,
+                member_id__in=attrs["reviewer_ids"],
+            ).values_list("member_id", flat=True)
 
         return attrs
 
     def create(self, validated_data):
         assignees = validated_data.pop("assignee_ids", None)
         labels = validated_data.pop("label_ids", None)
+        reviewers = validated_data.pop("reviewer_ids", None)
 
         project_id = self.context["project_id"]
         workspace_id = self.context["workspace_id"]
@@ -291,11 +299,15 @@ class IssueCreateSerializer(BaseSerializer):
             except IntegrityError:
                 pass
 
+        if reviewers:
+            IssueReviewer.objects.set_for(issue, reviewers)
+
         return issue
 
     def update(self, instance, validated_data):
         assignees = validated_data.pop("assignee_ids", None)
         labels = validated_data.pop("label_ids", None)
+        reviewers = validated_data.pop("reviewer_ids", None)
 
         # Related models
         project_id = instance.project_id
@@ -344,6 +356,9 @@ class IssueCreateSerializer(BaseSerializer):
                 )
             except IntegrityError:
                 pass
+
+        if reviewers is not None:
+            IssueReviewer.objects.set_for(instance, reviewers)
 
         # Time updation occues even when other related models are updated
         instance.updated_at = timezone.now()
@@ -798,6 +813,7 @@ class IssueSerializer(DynamicBaseSerializer):
     # Many to many
     label_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
     assignee_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
+    reviewer_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
 
     # Count items
     sub_issues_count = serializers.IntegerField(read_only=True)
@@ -813,7 +829,6 @@ class IssueSerializer(DynamicBaseSerializer):
             "sort_order",
             "completed_at",
             "estimate_point",
-            "reviewer",
             "priority",
             "start_date",
             "target_date",
@@ -824,6 +839,7 @@ class IssueSerializer(DynamicBaseSerializer):
             "module_ids",
             "label_ids",
             "assignee_ids",
+            "reviewer_ids",
             "sub_issues_count",
             "created_at",
             "updated_at",

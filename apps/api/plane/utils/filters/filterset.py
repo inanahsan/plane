@@ -138,6 +138,9 @@ class IssueFilterSet(BaseFilterSet):
     assignee_id = filters.UUIDFilter(method="filter_assignee_id")
     assignee_id__in = UUIDInFilter(method="filter_assignee_id_in", lookup_expr="in")
 
+    reviewer_id = filters.UUIDFilter(method="filter_reviewer_id")
+    reviewer_id__in = UUIDInFilter(method="filter_reviewer_id_in", lookup_expr="in")
+
     cycle_id = filters.UUIDFilter(method="filter_cycle_id")
     cycle_id__in = UUIDInFilter(method="filter_cycle_id_in", lookup_expr="in")
 
@@ -153,9 +156,6 @@ class IssueFilterSet(BaseFilterSet):
     # Direct field lookups remain the same
     created_by_id = filters.UUIDFilter(field_name="created_by_id")
     created_by_id__in = UUIDInFilter(field_name="created_by_id", lookup_expr="in")
-
-    reviewer_id = filters.UUIDFilter(field_name="reviewer_id")
-    reviewer_id__in = UUIDInFilter(field_name="reviewer_id", lookup_expr="in")
 
     is_archived = filters.BooleanFilter(method="filter_is_archived")
 
@@ -227,6 +227,20 @@ class IssueFilterSet(BaseFilterSet):
         return Q(
             issue_assignee__assignee_id__in=value,
             issue_assignee__deleted_at__isnull=True,
+        )
+
+    def filter_reviewer_id(self, queryset, name, value):
+        """Filter by reviewer ID, excluding removed reviewers"""
+        return Q(
+            issue_reviewer__reviewer_id=value,
+            issue_reviewer__deleted_at__isnull=True,
+        )
+
+    def filter_reviewer_id_in(self, queryset, name, value):
+        """Filter by reviewer IDs (in), excluding removed reviewers"""
+        return Q(
+            issue_reviewer__reviewer_id__in=value,
+            issue_reviewer__deleted_at__isnull=True,
         )
 
     def filter_cycle_id(self, queryset, name, value):
