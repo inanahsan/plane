@@ -8,7 +8,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 # Django imports
-from django.db.models import Count, F, Q, Window
+from django.db.models import Case, Count, F, Q, When, Window
 from django.db.models.functions import RowNumber
 
 # Third party imports
@@ -289,11 +289,11 @@ class GroupedOffsetPaginator(OffsetPaginator):
 
         self.unloaded_points = defaultdict(float)
         if next_cursor.has_results:
-            unloaded = queryset.filter(COUNTED_POINTS, row_number__gte=stop)
-            for group, _, value in unloaded.values_list(
-                self.group_by_field_name, "id", "estimate_point__value"
-            ).distinct():
-                self.unloaded_points[str(group)] += float(value)
+            # A filter on points would run before the rows are numbered, so pick the values in the select instead
+            points = Case(When(COUNTED_POINTS, then=F("estimate_point__value")))
+            unloaded = queryset.filter(row_number__gte=stop)
+            for group, _, value in unloaded.values_list(self.group_by_field_name, "id", points).distinct():
+                self.unloaded_points[str(group)] += float(value or 0)
 
         # Add previous cursors
         prev_cursor = Cursor(limit, page - 1, True, page > 0)

@@ -51,3 +51,10 @@ class TestGroupPoints:
     @pytest.mark.parametrize("page, expected", [(0, 10.5), (1, 2.5), (2, 0.5), (3, 0)])
     def test_ungrouped_pages(self, session_client, project, page, expected):
         assert self.get(session_client, project, cursor=f"1:{page}:0")["unloaded_points"] == expected
+
+    def test_loaded_rows_without_points(self, session_client, project, create_user):
+        """The first rows having no points must not shift which rows count as loaded."""
+        todo = State.objects.get(project=project, name="Todo")
+        Issue.objects.create(name="Newest", state=todo, project=project, workspace=project.workspace)
+        results = self.get(session_client, project, group_by="state_id")["results"]
+        assert results[str(todo.id)]["unloaded_points"] == 10.5
